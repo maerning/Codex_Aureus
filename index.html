@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Codex Aureus – Latein Klasse 7</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0b1c2c; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,.05); }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useCallback, useEffect } = React;
+
+const COLORS = ["#C0392B","#1565C0","#2E7D32","#E65100","#6A1B9A","#7B5800"];
+const NAMES = ["AQUILA","LUPUS","AQUA","CANIS","FLUMEN","PORTA"];
+const THEMES = ["Adjektive der a/o-Deklination","Adj. an 3. Deklination","Kasus bestimmen","AcI bilden","AcI übersetzen","Zeitverhältnisse im AcI"];
+const STORIES = [
+  "Maximus, die Bibliotheksmaus Roms, zittert! Sextus hat alle Adjektiv-Endungen vertauscht! Nur wer die richtigen Formen kennt, öffnet die erste Kiste!",
+  "Horatius steht auf der Tiberbrücke: Sextus hat alle Adjektivformen durcheinandergeworfen! Ordnet den Substantiven der 3. Deklination die richtigen Formen zu!",
+  "Lucretia schreibt eine Geheimbotschaft: Sextus hat die Kasus versteckt. Bestimmt sie richtig – nur dann entschlüsselt sich alles!",
+  "Brutus ruft: Ich muss den AcI korrekt bilden – sonst glaubt mir niemand. Helft mir!",
+  "Am Tiberufer: Tarquinius hat die Übersetzungen vertauscht! Findet die richtige – dann wissen wir, wo der Codex Aureus ist!",
+  "Vor dem Stadttor: Sextus hält den Codex hoch – das letzte Rätsel! Vorzeitigkeit oder Gleichzeitigkeit? Zeigt alles, was ihr gelernt habt!"
+];
+const NEXT_WORDS = ["LUPUS","AQUA","CANIS","FLUMEN","PORTA","VICTORIA"];
+const CODES = [[7,5,8],[6,8,7],[5,9,7],[7,8,6],[9,7,6],[8,6,7]];
+const SUCCESS_MSG = [
+  {t:"LUPUS!",m:"Maximus jubelt: LUPUS – der Wolf! Die nächste Kiste wartet. Eile, Rom braucht euch!"},
+  {t:"AQUA!",m:"Horatius atmet auf: AQUA – das Wasser! Alle Formen richtig erkannt. Weiter!"},
+  {t:"CANIS!",m:"Lucretia lächelt: CANIS – der Hund! Meine Botschaft ist entschlüsselt. Weiter!"},
+  {t:"FLUMEN!",m:"Brutus ruft: FLUMEN – der Fluss! Der Senat glaubt mir. Zur nächsten Kiste!"},
+  {t:"PORTA!",m:"Maximus flüstert: PORTA – das Tor! Nur noch eine Station – die letzte!"},
+  {t:"VICTORIA!",m:"ROM IST FREI! Sextus flieht, der Codex Aureus gehört wieder dem Volk. ROMANI VICTORES ESTIS!"}
+];
+const TEACHER_PASSWORD = "MAGISTER";
+
+const DRAG_TASKS = [
+  {title:"Singular: Maskulina & Feminina", slots:[
+    {id:0,noun:"rex",correct:"bonus"},{id:1,noun:"regis",correct:"mali"},{id:2,noun:"regi",correct:"novo"},
+    {id:3,noun:"regem",correct:"primum"},{id:4,noun:"rege",correct:"alto"},{id:5,noun:"mater",correct:"bona"},
+    {id:6,noun:"matris",correct:"malae"},{id:7,noun:"matri",correct:"novae"},{id:8,noun:"matrem",correct:"primam"},
+    {id:9,noun:"matre",correct:"alta"}]},
+  {title:"Plural: Maskulina – Singular: Neutra", slots:[
+    {id:0,noun:"milites",correct:"magni"},{id:1,noun:"militum",correct:"bonorum"},{id:2,noun:"militibus",correct:"malis"},
+    {id:3,noun:"milites",correct:"novos"},{id:4,noun:"militibus",correct:"primis"},{id:5,noun:"tempus",correct:"altum"},
+    {id:6,noun:"temporis",correct:"alti"},{id:7,noun:"tempori",correct:"bono"},{id:8,noun:"tempus",correct:"malum"},
+    {id:9,noun:"tempore",correct:"novi"}]},
+  {title:"Plural: Feminina & Neutra", slots:[
+    {id:0,noun:"matres",correct:"magnae"},{id:1,noun:"matrum",correct:"bonarum"},{id:2,noun:"matribus",correct:"malis"},
+    {id:3,noun:"matres",correct:"novas"},{id:4,noun:"matribus",correct:"primis"},{id:5,noun:"corpora",correct:"alta"},
+    {id:6,noun:"corporum",correct:"magnorum"},{id:7,noun:"corporibus",correct:"bonis"},{id:8,noun:"corpora",correct:"mala"},
+    {id:9,noun:"corporibus",correct:"novis"}]}
+];
+
+const DEFAULT_QS = [
+  [{s:'"Romani clamorem ___ audiunt."',o:["magni","magnum","magna"],c:2},
+   {s:'"___ causa Romanos terret."',o:["boni","bona","bonum"],c:2},
+   {s:'"Horatius arma ___ tenet."',o:["magnos","magnam","magna"],c:3},
+   {s:'"Lucretia in cubiculo ___ dolet."',o:["malo","malum","mala"],c:1},
+   {s:'"Collatinus est vir ___."',o:["miser","misera","miserum"],c:1},
+   {s:'"Sextus uxorem ___ terret."',o:["totum","toti","totam"],c:3},
+   {s:'"Sextus verbum ___ dicit."',o:["mala","mali","malum"],c:3},
+   {s:'"Romani sunt viri ___."',o:["magnos","magni","magnis"],c:2},
+   {s:'"Pericula ___ Romanos terrent."',o:["multos","multam","multa"],c:3}],
+  Array(9).fill({s:"",q:"–",o:["–","–","–"],c:1}),
+  [{s:'"Propter bonam causam Romani pugnant."',q:"bonam causam steht im ...",o:["Akkusativ","Ablativ","Nominativ"],c:1},
+   {s:'"Cum viro bono Lucretia stat."',q:"viro bono steht im ...",o:["Ablativ","Akkusativ","Nominativ"],c:1},
+   {s:'"Sextus est vir malus."',q:"vir malus steht im ...",o:["Akkusativ","Ablativ","Nominativ"],c:3},
+   {s:'"Romani viros primos audiunt."',q:"viros primos steht im ...",o:["Nominativ","Ablativ","Akkusativ"],c:3},
+   {s:'"De malo scelere Brutus cogitat."',q:"malo scelere steht im ...",o:["Akkusativ","Nominativ","Ablativ"],c:3},
+   {s:'"Sextus miserum virum terret."',q:"miserum virum steht im ...",o:["Nominativ","Ablativ","Akkusativ"],c:3},
+   {s:'"Horatius est vir primus."',q:"vir primus steht im ...",o:["Akkusativ","Nominativ","Genitiv"],c:2},
+   {s:'"Romani magnos hostes timent."',q:"magnos hostes steht im ...",o:["Nominativ","Akkusativ","Ablativ"],c:2},
+   {s:'"Ab ultimo rege Romani properant."',q:"ultimo rege steht im ...",o:["Nominativ","Akkusativ","Ablativ"],c:3}],
+  [{q:"Scimus ___ bonum esse. – Horatius",o:["Horatius","Horatium","Horatio"],c:2},
+   {q:"Putamus Sextum ___ esse. – malus",o:["mali","malum","mala"],c:2},
+   {q:"Romani audiunt Lucretiam ___. – schreien",o:["clamat","clamavit","clamare"],c:3},
+   {q:"Brutus dicit ___ in periculo esse. – Collatinus",o:["Collatini","Collatinis","Collatinum"],c:3},
+   {q:"Scimus ___ tutam esse. – Roma",o:["Roma","Romam","Romae"],c:2},
+   {q:"Constat Lucretiam uxorem ___ esse. – bonus",o:["bono","boni","bonam"],c:3},
+   {q:"Welcher Satz ist ein korrekter AcI?",o:["Lucretia scit virum bonum esse.","Lucretia scit vir bonus esse.","Lucretia scit virum bonus est."],c:1},
+   {q:"Horatius ___ Tuscos venire. – hören",o:["dicit","audit","properat"],c:2},
+   {q:"Romani putant Sextum regem ___ esse. – malus",o:["mali","mala","malum"],c:3}],
+  [{s:'"Constat Romam magnam urbem esse."',q:"Richtige Übersetzung?",o:["Wir wissen, dass Rom eine gute Stadt ist.","Es ist klar, dass Rom eine kleine Stadt war.","Es ist bekannt, dass Rom eine große Stadt ist."],c:3},
+   {s:'"Romani audiunt hostes venire."',q:"Richtige Übersetzung?",o:["Die Römer glauben, dass die Feinde fliehen.","Die Römer sagen, dass die Feinde kommen.","Die Römer hören, dass die Feinde kommen."],c:3},
+   {s:'"Putamus Horatium virum bonum esse."',q:"Richtige Übersetzung?",o:["Wir fürchten, dass Horatius ein böser Mann ist.","Wir sagen, dass Horatius ein guter Mann ist.","Wir glauben, dass Horatius ein guter Mann ist."],c:3},
+   {s:'"Scimus Sextum regem malum esse."',q:"Richtige Übersetzung?",o:["Wir hören, dass Sextus ein böser König ist.","Wir wissen, dass Sextus ein böser König ist.","Wir glauben, dass Sextus ein guter König ist."],c:2},
+   {s:'"Lucretia dicit virum bonum esse."',q:"Richtige Übersetzung?",o:["Lucretia bittet den guten Mann.","Lucretia sagt, dass der Mann gut ist.","Lucretia hört, dass ein guter Mann kommt."],c:2},
+   {q:"Horatius weiß, dass Rom sicher ist.",o:["Horatius scit Roma tuta esse.","Horatius scit Roma tutam esse.","Horatius scit Romam tutam esse."],c:3},
+   {q:"Brutus sagt, dass Sextus ein schlechter König ist.",o:["Brutus dicit Sextum malum regem esse.","Brutus dicit Sextus malus rex esse.","Brutus dicit Sextum malum rex esse."],c:1},
+   {q:"Es ist bekannt, dass die Römer in Gefahr sind.",o:["Constat Romani in periculo esse.","Constat Romanos in periculo esse.","Constat Romanis in periculo esse."],c:2},
+   {q:"Wir fürchten, dass Sextus kommt.",o:["Timemus Sextus venire.","Timemus Sexto venire.","Timemus Sextum venire."],c:3}],
+  [{s:'"Constat Sextum fugisse."',q:"Der Infinitiv drückt aus:",o:["Gleichzeitigkeit","Nachzeitigkeit","Vorzeitigkeit"],c:3},
+   {s:'"Romani audiunt hostes venire."',q:"Der Infinitiv drückt aus:",o:["Vorzeitigkeit","Gleichzeitigkeit","Nachzeitigkeit"],c:2},
+   {s:'"Lucretia scit virum bonum esse."',q:"Der Infinitiv drückt aus:",o:["Vorzeitigkeit","Nachzeitigkeit","Gleichzeitigkeit"],c:3},
+   {q:"Sextus ist gerade König. (Gleichzeitigkeit)",o:["esse","venisse","fuisse"],c:1},
+   {q:"Lucretia war vorher unglücklich. (Vorzeitigkeit)",o:["esse","fuisse","venire"],c:2},
+   {s:'"Romani sciunt hostes ___."',q:"kommen gerade (Gleichzeitigkeit)",o:["venisse","fuisse","venire"],c:3},
+   {s:'"Scimus Sextum regem malum fuisse."',q:"Richtige Übersetzung?",o:["Wir wissen, dass Sextus ein schlechter König ist.","Wir wissen, dass Sextus ein schlechter König war.","Wir glauben, dass Sextus König sein wird."],c:2},
+   {s:'"Romani audiunt hostes venire."',q:"Richtige Übersetzung?",o:["Die Römer hören, dass die Feinde kamen.","Die Römer hören, dass die Feinde kommen.","Die Römer wissen, dass die Feinde gekommen sind."],c:2},
+   {q:"Welcher Satz drückt Gleichzeitigkeit aus?",o:["Scimus Sextum fugisse.","Romani putant hostes vicisse.","Lucretia dicit virum venire."],c:3}]
+];
+
+const S = {
+  root:{minHeight:"100vh",background:"linear-gradient(160deg,#0b1c2c 0%,#17344f 50%,#0b1c2c 100%)",fontFamily:"'Segoe UI',system-ui,sans-serif",color:"#f0e6c8"},
+  card:(extra={})=>({background:"rgba(255,255,255,.06)",borderRadius:16,padding:"16px 18px",marginBottom:10,...extra}),
+  btn:(bg,fg="#fff",extra={})=>({background:bg,color:fg,border:"none",borderRadius:10,padding:"11px 18px",fontWeight:700,fontSize:15,cursor:"pointer",fontFamily:"inherit",...extra}),
+  inp:{background:"rgba(255,255,255,.1)",border:"2px solid rgba(255,255,255,.25)",borderRadius:10,padding:"12px 16px",color:"#f0e6c8",fontSize:16,fontWeight:700,letterSpacing:3,width:"100%",textTransform:"uppercase",fontFamily:"inherit"},
+  hdr:(col)=>({background:`linear-gradient(135deg,${col}dd,${col}88)`,borderRadius:16,padding:"14px 18px",marginBottom:10}),
+};
+
+function Dots({current, done}) {
+  return (
+    <div style={{display:"flex",gap:8,justifyContent:"center",margin:"6px 0 12px"}}>
+      {NAMES.map((n,i) => {
+        const isDone = done.includes(i), isActive = i===current;
+        return <div key={i} style={{width:32,height:32,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,background:isDone?COLORS[i]:isActive?"rgba(255,255,255,.2)":"rgba(255,255,255,.07)",border:`2px solid ${isActive?COLORS[i]:"transparent"}`,color:isDone?"#fff":isActive?"#f0e6c8":"#555"}}>{isDone?"✓":i+1}</div>;
+      })}
+    </div>
+  );
+}
+
+function CodeBox({ans, color, codes}) {
+  const groups = [[0,1,2],[3,4,5],[6,7,8]];
+  const sums = groups.map(g => g.reduce((a,i)=>a+(ans[i]||0),0));
+  const counts = groups.map(g => g.filter(i=>ans[i]!==null).length);
+  const allDone = ans.every(a=>a!==null);
+  return (
+    <div style={{background:"rgba(0,0,0,.4)",border:`1px solid ${color}55`,borderRadius:14,padding:"14px 18px",marginTop:8}}>
+      <div style={{fontSize:12,color:"#888",marginBottom:10,textAlign:"center"}}>Aufg. 1+2+3 | 4+5+6 | 7+8+9</div>
+      <div style={{display:"flex",justifyContent:"center",gap:14}}>
+        {sums.map((d,i)=>(
+          <div key={i} style={{textAlign:"center"}}>
+            <div style={{width:62,height:62,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",fontSize:30,fontWeight:900,background:counts[i]===3?`${color}cc`:"rgba(255,255,255,.07)",border:`2px solid ${counts[i]===3?color:"rgba(255,255,255,.15)"}`,color:counts[i]===3?"#fff":"#444"}}>{counts[i]===3?d:counts[i]>0?"…":"?"}</div>
+            <div style={{fontSize:11,color:"#555",marginTop:3}}>{counts[i]}/3</div>
+          </div>
+        ))}
+      </div>
+      {allDone&&<div style={{textAlign:"center",marginTop:12,color:"#F4C430",fontWeight:900,fontSize:20,letterSpacing:2}}>Code: {sums.join(" – ")}</div>}
+    </div>
+  );
+}
+
+function Welcome({done, onStart}) {
+  const chars = [["🐭","MAXIMUS","Bibliotheksmaus & Helfer",false],["⚔️","HORATIUS","Heldenhafter Krieger",false],["📜","LUCRETIA","Kluge Patrizierin",false],["🦁","BRUTUS","Weiser Konsul",false],["👿","SEXTUS","Der Bösewicht",false],["🔒","6 STATIONEN","Analog & Digital",true]];
+  return (
+    <div style={{maxWidth:680,margin:"0 auto",padding:"12px 14px 80px"}}>
+      <div style={{textAlign:"center",paddingTop:24,marginBottom:16}}>
+        <div style={{fontSize:11,letterSpacing:5,color:"#8aa8c8",marginBottom:6}}>LATEIN · KLASSE 7</div>
+        <div style={{fontSize:38,fontWeight:900,color:"#F4C430",letterSpacing:2,marginBottom:4}}>CODEX AUREUS</div>
+        <div style={{color:"#8aa8c8",fontSize:15}}>Das goldene Geheimnis Roms</div>
+      </div>
+      <div style={S.card({borderLeft:"4px solid #F4C430",background:"rgba(244,196,48,.08)",marginBottom:12})}>
+        <p style={{margin:0,lineHeight:1.7,fontSize:15}}>Rom, 509 v. Chr. Der böse König <strong>Sextus Tarquinius</strong> hat den <em>Codex Aureus</em> gestohlen und in <strong>6 Kisten</strong> versteckt! Nur wer alle Rätsel löst, findet den Codex und befreit Rom.</p>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
+        {chars.map(([icon,name,desc,gold],i)=>(
+          <div key={i} style={S.card({display:"flex",gap:10,alignItems:"center",padding:"10px 14px",marginBottom:0,background:gold?"rgba(244,196,48,.1)":"rgba(255,255,255,.06)",border:gold?"1px solid rgba(244,196,48,.4)":"none"})}>
+            <span style={{fontSize:22}}>{icon}</span>
+            <div><div style={{fontWeight:700,fontSize:13,color:gold?"#F4C430":"#f0e6c8"}}>{name}</div><div style={{fontSize:11,color:"#8aa8c8"}}>{desc}</div></div>
+          </div>
+        ))}
+      </div>
+      <div style={S.card({marginBottom:16})}>
+        <div style={{fontWeight:700,color:"#F4C430",marginBottom:8}}>So funktioniert das Spiel</div>
+        <div style={{fontSize:14,lineHeight:1.9,color:"#c8b896"}}>
+          <strong style={{color:"#fff"}}>1.</strong> Löst alle digitalen Aufgaben an eurer Station.<br/>
+          <strong style={{color:"#fff"}}>2.</strong> Die App zeigt euren <strong style={{color:"#F4C430"}}>3-stelligen Code</strong> an.<br/>
+          <strong style={{color:"#fff"}}>3.</strong> Öffnet damit das Zahlenschloss an der Kiste.<br/>
+          <strong style={{color:"#fff"}}>4.</strong> Findet das <strong style={{color:"#F4C430"}}>Lösungswort</strong> in der Kiste.<br/>
+          <strong style={{color:"#fff"}}>5.</strong> Gebt das Wort hier ein — ihr seht, wo die nächste Kiste ist!
+        </div>
+      </div>
+      <button onClick={onStart} style={{...S.btn("#F4C430","#0b1c2c"),width:"100%",display:"block",padding:"15px 20px",fontSize:18,borderRadius:12}}>Abenteuer beginnen!</button>
+      {done.length>0&&<div style={{textAlign:"center",marginTop:10,fontSize:13,color:"#8aa8c8"}}>Fortschritt: {done.length}/6 abgeschlossen</div>}
+    </div>
+  );
+}
+
+function Station({si, qs, ans, done, onAns, onCheck, word, setWord, wordErr}) {
+  const col = COLORS[si];
+  const allAns = ans.every(a=>a!==null);
+  const sums = [[0,1,2],[3,4,5],[6,7,8]].map(g=>g.reduce((a,i)=>a+(ans[i]||0),0));
+  const nums = ["①","②","③"];
+  return (
+    <div style={{maxWidth:680,margin:"0 auto",padding:"12px 14px 80px"}}>
+      <div style={S.hdr(col)}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+          <div>
+            <div style={{fontSize:11,opacity:.8,marginBottom:2}}>STATION {si+1} VON 6</div>
+            <div style={{fontSize:22,fontWeight:900,color:"#fff"}}>{NAMES[si]}</div>
+            <div style={{fontSize:13,opacity:.9}}>{THEMES[si]}</div>
+          </div>
+          <div style={{fontSize:20,color:"#fff",opacity:.9}}>{ans.filter(a=>a!==null).length}/9</div>
+        </div>
+      </div>
+      <Dots current={si} done={done}/>
+      <div style={S.card({fontStyle:"italic",fontSize:14,lineHeight:1.6,borderLeft:`3px solid ${col}`,background:`${col}18`,marginBottom:12})}>{STORIES[si]}</div>
+      {qs.map((q,qi)=>{
+        const long = q.o.some(o=>o.length>28);
+        return (
+          <div key={qi} style={S.card({borderLeft:`3px solid ${col}55`,marginBottom:8})}>
+            <div style={{fontSize:11,color:COLORS[Math.floor(qi/3)],fontWeight:700,marginBottom:4}}>Aufgabe {qi+1}</div>
+            {q.s&&<div style={{fontStyle:"italic",color:"#e8d9aa",fontSize:15,marginBottom:4,lineHeight:1.4}}>{q.s}</div>}
+            {q.q&&<div style={{fontSize:14,color:"#c8b896",marginBottom:8}}>{q.q}</div>}
+            <div style={{display:"flex",flexDirection:long?"column":"row",flexWrap:"wrap",gap:7}}>
+              {q.o.map((opt,oi)=>{
+                const sel = ans[qi]===oi+1;
+                return <button key={oi} onClick={()=>onAns(qi,oi+1)} style={{background:sel?col:"rgba(255,255,255,.08)",color:sel?"#fff":"#d9cba8",border:`2px solid ${sel?col:"rgba(255,255,255,.15)"}`,borderRadius:10,padding:"9px 14px",cursor:"pointer",fontWeight:sel?700:400,fontSize:14,textAlign:"left",flex:long?"1 1 100%":"1 1 auto",fontFamily:"inherit"}}><span style={{opacity:.55,marginRight:6}}>{nums[oi]}</span>{opt}</button>;
+              })}
+            </div>
+          </div>
+        );
+      })}
+      <CodeBox ans={ans} color={col}/>
+      {allAns&&(
+        <div style={S.card({marginTop:12,borderTop:`2px solid ${col}`,background:"rgba(0,0,0,.35)",padding:18})}>
+          <div style={{fontWeight:700,fontSize:16,marginBottom:6}}>🔒 Code: <span style={{color:"#F4C430",letterSpacing:2}}>{sums.join(" – ")}</span></div>
+          <p style={{fontSize:14,color:"#aaa",marginBottom:10}}>Findet das Wort in der Kiste:</p>
+          <input value={word} onChange={e=>setWord(e.target.value.toUpperCase())} onKeyDown={e=>e.key==="Enter"&&onCheck()} placeholder="LÖSUNGSWORT" style={S.inp} autoCapitalize="characters" autoComplete="off"/>
+          {wordErr&&<div style={{color:"#ff6b6b",fontWeight:700,fontSize:14,marginTop:8}}>Falsches Wort – nochmal versuchen!</div>}
+          <button onClick={onCheck} style={{...S.btn(col),width:"100%",display:"block",marginTop:10,fontSize:16}}>Wort prüfen</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DragDrop({done, ddState, setDdState, onCheck, ddWord, setDdWord, ddWordErr}) {
+  const col = COLORS[1];
+  const {task:ti, placed, sel, ok} = ddState;
+  const task = DRAG_TASKS[ti];
+  const cur = placed[ti];
+  const allOk = ok[0]&&ok[1]&&ok[2];
+  const pool = task.slots.filter(sl=>!cur[sl.id]).map(sl=>sl.correct).sort();
+  const code = CODES[1];
+
+  function pickPool(form) { setDdState(s=>({...s,sel:s.sel===form?null:form})); }
+  function pickSlot(sid) {
+    setDdState(s=>{
+      const newCur = {...s.placed[s.task]};
+      if(s.sel!==null) {
+        const old = newCur[sid]||null;
+        newCur[sid] = s.sel;
+        const newPlaced = [...s.placed]; newPlaced[s.task]=newCur;
+        const taskOk = DRAG_TASKS[s.task].slots.every(sl=>newCur[sl.id]===sl.correct);
+        const newOk=[...s.ok]; if(taskOk) newOk[s.task]=true;
+        return {...s,placed:newPlaced,ok:newOk,sel:old};
+      } else if(newCur[sid]) {
+        const form=newCur[sid]; delete newCur[sid];
+        const newPlaced=[...s.placed]; newPlaced[s.task]=newCur;
+        return {...s,placed:newPlaced,sel:form};
+      }
+      return s;
+    });
+  }
+
+  return (
+    <div style={{maxWidth:680,margin:"0 auto",padding:"12px 14px 80px"}}>
+      <div style={S.hdr(col)}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+          <div>
+            <div style={{fontSize:11,opacity:.8,marginBottom:2}}>STATION 2 VON 6</div>
+            <div style={{fontSize:22,fontWeight:900,color:"#fff"}}>{NAMES[1]}</div>
+            <div style={{fontSize:13,opacity:.9}}>{THEMES[1]}</div>
+          </div>
+          <div style={{fontSize:20,color:"#fff",opacity:.9}}>{ok.filter(Boolean).length}/3</div>
+        </div>
+      </div>
+      <Dots current={1} done={done}/>
+      <div style={S.card({fontStyle:"italic",fontSize:14,lineHeight:1.6,borderLeft:`3px solid ${col}`,background:`${col}18`,marginBottom:10})}>{STORIES[1]}</div>
+      <div style={{display:"flex",justifyContent:"center",gap:14,marginBottom:10}}>
+        {[0,1,2].map(i=>(
+          <div key={i} style={{textAlign:"center"}}>
+            <div style={{width:62,height:62,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",fontSize:30,fontWeight:900,background:ok[i]?`${col}cc`:"rgba(255,255,255,.07)",border:`2px solid ${ok[i]?col:"rgba(255,255,255,.15)"}`,color:ok[i]?"#fff":"#444"}}>{ok[i]?code[i]:"?"}</div>
+            <div style={{fontSize:11,color:"#555",marginTop:3}}>Aufg. {i+1}</div>
+          </div>
+        ))}
+      </div>
+      {allOk&&<div style={{textAlign:"center",marginBottom:8,color:"#F4C430",fontWeight:900,fontSize:18}}>Code: {code.join(" – ")}</div>}
+      <div style={{display:"flex",gap:6,marginBottom:8}}>
+        {[0,1,2].map(i=>(
+          <button key={i} onClick={()=>setDdState(s=>({...s,task:i,sel:null}))} style={{flex:1,background:ti===i?col:"rgba(255,255,255,.08)",color:ti===i?"#fff":ok[i]?"#81C784":"#aaa",border:`2px solid ${ok[i]?"#4CAF50":ti===i?col:"rgba(255,255,255,.15)"}`,borderRadius:10,padding:"7px 4px",cursor:"pointer",fontSize:12,lineHeight:1.3,fontWeight:ti===i?700:400,fontFamily:"inherit"}}>{ok[i]?"✓ ":""}{DRAG_TASKS[i].title}</button>
+        ))}
+      </div>
+      <div style={S.card({background:"rgba(0,0,0,.25)",border:`1px solid ${col}33`,padding:"12px 14px"})}>
+        <div style={{fontSize:12,color:"#8aa8c8",marginBottom:8,textAlign:"center"}}>{sel?"Ausgewählt: "+sel+" – tippe auf Platzhalter":"Tippe zuerst eine Form im Vorrat an, dann den Platzhalter."}</div>
+        {task.slots.map((sl,i)=>{
+          const pf=cur[sl.id], isOk=pf&&pf===sl.correct, isErr=pf&&pf!==sl.correct, isTgt=sel!==null&&!pf;
+          return (
+            <div key={sl.id} style={{display:"flex",alignItems:"center",gap:6,padding:"5px 0",borderBottom:i<9?"1px solid rgba(255,255,255,.05)":"none"}}>
+              <div style={{flex:"0 0 90px",fontStyle:"italic",fontSize:15,color:"#e8d9aa",fontWeight:700}}>{sl.noun}</div>
+              <div onClick={()=>pickSlot(sl.id)} style={{flex:1,minHeight:36,padding:"4px 10px",borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontWeight:700,fontSize:14,textAlign:"center",border:`2px ${pf?"solid ":"dashed "}${isOk?"#4CAF50":isErr?"#C0392B":isTgt?col+"99":"rgba(255,255,255,.2)"}`,background:isOk?"rgba(46,125,50,.3)":isErr?"rgba(192,57,43,.2)":pf?"rgba(255,255,255,.08)":"rgba(255,255,255,.03)",color:isOk?"#81C784":isErr?"#ef9a9a":pf?"#f0e6c8":"#555"}}>{pf||(isTgt?"← hier":"—")}</div>
+              <div style={{fontSize:13,width:18,color:isOk?"#81C784":"#C0392B"}}>{isOk?"✓":isErr?"✗":""}</div>
+            </div>
+          );
+        })}
+        <div style={{marginTop:10,paddingTop:10,borderTop:"1px solid rgba(255,255,255,.08)"}}>
+          <div style={{fontSize:11,color:"#8aa",marginBottom:8}}>Vorrat:</div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:7}}>
+            {pool.map(form=>(
+              <button key={form} onClick={()=>pickPool(form)} style={{background:sel===form?col:"rgba(255,255,255,.1)",color:sel===form?"#fff":"#c8b896",border:`2px solid ${sel===form?col:"rgba(255,255,255,.2)"}`,borderRadius:8,padding:"8px 14px",cursor:"pointer",fontWeight:700,fontSize:14,fontFamily:"inherit"}}>{form}</button>
+            ))}
+          </div>
+          {ok[ti]&&<div style={{textAlign:"center",padding:"8px 0",color:"#81C784",fontWeight:700}}>✓ Aufgabe {ti+1} korrekt!</div>}
+        </div>
+      </div>
+      {allOk&&(
+        <div style={S.card({marginTop:10,borderTop:`2px solid ${col}`,background:"rgba(0,0,0,.35)",padding:18})}>
+          <div style={{fontWeight:700,fontSize:16,marginBottom:6}}>🔒 Code: <span style={{color:"#F4C430",letterSpacing:2}}>{code.join(" – ")}</span></div>
+          <p style={{fontSize:14,color:"#aaa",marginBottom:10}}>Findet das Wort in der Kiste:</p>
+          <input value={ddWord} onChange={e=>setDdWord(e.target.value.toUpperCase())} onKeyDown={e=>e.key==="Enter"&&onCheck()} placeholder="LÖSUNGSWORT" style={S.inp} autoCapitalize="characters" autoComplete="off"/>
+          {ddWordErr&&<div style={{color:"#ff6b6b",fontWeight:700,fontSize:14,marginTop:8}}>Falsches Wort!</div>}
+          <button onClick={onCheck} style={{...S.btn(col),width:"100%",display:"block",marginTop:10,fontSize:16}}>Wort prüfen</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Success({si, done, locs, onNext}) {
+  const msg = SUCCESS_MSG[si], col = COLORS[si], nsi = si+1;
+  const loc = locs[NEXT_WORDS[si]];
+  return (
+    <div style={{maxWidth:680,margin:"0 auto",padding:"12px 14px 80px"}}>
+      <div style={{textAlign:"center",paddingTop:30,marginBottom:16}}>
+        <div style={{fontSize:60,marginBottom:10}}>🎉</div>
+        <div style={{fontSize:28,fontWeight:900,color:col,marginBottom:6}}>{msg.t} Station {si+1} abgeschlossen!</div>
+      </div>
+      <div style={S.card({borderLeft:`4px solid ${col}`,background:`${col}15`,fontSize:15,lineHeight:1.7,marginBottom:14})}>{msg.m}</div>
+      {si<5&&(
+        <div style={S.card({background:"rgba(244,196,48,.08)",border:"1px solid rgba(244,196,48,.3)",marginBottom:14})}>
+          <div style={{fontWeight:700,color:"#F4C430",fontSize:16,marginBottom:8}}>Nächste Station: {NAMES[nsi]}</div>
+          {loc?<div style={{fontSize:15,color:"#c8b896"}}>Standort: <strong style={{color:"#fff"}}>{loc}</strong></div>:<div style={{fontSize:14,color:"#777"}}>Kein Standort eingetragen – fragt die Lehrkraft!</div>}
+        </div>
+      )}
+      <Dots current={nsi<6?nsi:-1} done={done}/>
+      {si<5&&<button onClick={onNext} style={{...S.btn(COLORS[nsi]),width:"100%",display:"block",marginTop:10,fontSize:17,padding:"14px 20px",borderRadius:12}}>Weiter zu Station {nsi+1} →</button>}
+    </div>
+  );
+}
+
+function Complete({onReset}) {
+  return (
+    <div style={{maxWidth:680,margin:"0 auto",padding:"12px 14px 80px"}}>
+      <div style={{textAlign:"center",paddingTop:24,marginBottom:16}}>
+        <div style={{fontSize:60,marginBottom:8}}>🏆</div>
+        <div style={{fontSize:32,fontWeight:900,color:"#F4C430",marginBottom:4}}>VICTORIA!</div>
+        <div style={{color:"#F4C430",fontWeight:700,fontSize:17,marginBottom:4}}>ROMANI VICTORES ESTIS!</div>
+        <div style={{color:"#8aa8c8",fontSize:14}}>Alle 6 Stationen erfolgreich abgeschlossen!</div>
+      </div>
+      <div style={S.card({background:"rgba(244,196,48,.1)",border:"2px solid rgba(244,196,48,.4)",textAlign:"center",padding:"20px 18px",marginBottom:14})}>
+        <p style={{fontSize:15,lineHeight:1.8,margin:0,fontStyle:"italic"}}>Sextus flieht! Der Codex Aureus ist wieder frei! Maximus tanzt auf dem Capitolshügel, Lucretia lächelt weise – dank euch ist Rom gerettet!</p>
+      </div>
+      <Dots current={-1} done={[0,1,2,3,4,5]}/>
+      <div style={S.card({marginTop:14,marginBottom:14})}>
+        <div style={{fontWeight:700,color:"#F4C430",marginBottom:10}}>Alle Codes</div>
+        {NAMES.map((n,i)=>(
+          <div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 0",borderBottom:i<5?"1px solid rgba(255,255,255,.07)":"none"}}>
+            <span style={{color:COLORS[i]}}>{n}</span>
+            <span style={{fontFamily:"monospace",fontWeight:700,color:"#F4C430",fontSize:17}}>{CODES[i].join(" – ")}</span>
+          </div>
+        ))}
+      </div>
+      <button onClick={onReset} style={{...S.btn("rgba(255,255,255,.08)","#aaa"),border:"1px solid rgba(255,255,255,.15)",width:"100%",display:"block",fontSize:15}}>⚙ Spiel zurücksetzen (Lehrkraft)</button>
+    </div>
+  );
+}
+
+function Settings({si, locs, setLocs, onClose, onReset}) {
+  const [pw,setPw] = useState(""); const [pwErr,setPwErr] = useState(false); const [unlocked,setUnlocked] = useState(false);
+  const [locInp,setLocInp] = useState({...locs});
+  const [saved,setSaved] = useState(false); const [confReset,setConfReset] = useState(false);
+
+  function tryUnlock() { if(pw===TEACHER_PASSWORD){setUnlocked(true);setPwErr(false);}else{setPwErr(true);} setPw(""); }
+  function saveLocs() { setLocs({...locInp}); setSaved(true); setTimeout(()=>setSaved(false),2500); }
+  const LOC_KEYS = [{w:"LUPUS",label:"LUPUS (St.1→2)",si:1},{w:"AQUA",label:"AQUA (St.2→3)",si:2},{w:"CANIS",label:"CANIS (St.3→4)",si:3},{w:"FLUMEN",label:"FLUMEN (St.4→5)",si:4},{w:"PORTA",label:"PORTA (St.5→6)",si:5},{w:"VICTORIA",label:"VICTORIA (Preis)",si:5}];
+
+  return (
+    <div onClick={e=>{if(e.target===e.currentTarget)onClose();}} style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(0,0,0,.78)",display:"flex",alignItems:"flex-start",justifyContent:"center",zIndex:1000,padding:16,overflowY:"auto"}}>
+      <div style={{background:"#1a2e42",border:"2px solid #2d4a68",borderRadius:20,padding:"24px 22px",maxWidth:460,width:"100%",marginTop:20,marginBottom:20,boxShadow:"0 20px 60px rgba(0,0,0,.6)"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+          <span style={{fontSize:17,fontWeight:900,color:"#F4C430"}}>⚙ Lehrkraft-Einstellungen</span>
+          <button onClick={onClose} style={{background:"none",border:"none",color:"#aaa",fontSize:24,cursor:"pointer",lineHeight:1}}>✕</button>
+        </div>
+        {!unlocked?(
+          <>
+            <p style={{color:"#8aa8c8",fontSize:14,marginBottom:12}}>Passwort eingeben:</p>
+            <input type="password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>e.key==="Enter"&&tryUnlock()} placeholder="Passwort" style={{...S.inp,letterSpacing:"normal",marginBottom:10,textTransform:"none"}}/>
+            {pwErr&&<p style={{color:"#ff6b6b",fontSize:13,marginBottom:8}}>Falsches Passwort.</p>}
+            <button onClick={tryUnlock} style={{...S.btn(COLORS[si]),width:"100%",display:"block"}}>Entsperren</button>
+          </>
+        ):(
+          <>
+            <p style={{color:"#8aa8c8",fontSize:13,marginBottom:12}}>Wo sind die Kisten versteckt?</p>
+            {LOC_KEYS.map(lk=>(
+              <div key={lk.w} style={{marginBottom:10}}>
+                <label style={{fontSize:13,color:"#aaa",display:"block",marginBottom:4}}>Kiste <strong style={{color:COLORS[lk.si]}}>{lk.label}</strong></label>
+                <input type="text" value={locInp[lk.w]||""} onChange={e=>setLocInp(p=>({...p,[lk.w]:e.target.value}))} placeholder="z. B. Schrank hinten links" style={{...S.inp,letterSpacing:"normal",fontSize:13,fontWeight:400,padding:"10px 14px",textTransform:"none"}}/>
+              </div>
+            ))}
+            {saved&&<p style={{color:"#4CAF50",fontSize:13,margin:"6px 0"}}>✓ Gespeichert!</p>}
+            <button onClick={saveLocs} style={{...S.btn("#2E7D32"),width:"100%",display:"block",marginBottom:12}}>Standorte speichern</button>
+            <hr style={{border:"none",borderTop:"1px solid #2d4a68",margin:"14px 0"}}/>
+            {confReset?(
+              <div>
+                <p style={{color:"#ff9090",fontSize:13,marginBottom:8}}>Wirklich alles zurücksetzen?</p>
+                <div style={{display:"flex",gap:8}}>
+                  <button onClick={()=>{onReset();onClose();}} style={{...S.btn("#C0392B"),flex:1}}>Ja</button>
+                  <button onClick={()=>setConfReset(false)} style={{...S.btn("rgba(255,255,255,.08)","#ccc"),border:"1px solid #444",flex:1}}>Nein</button>
+                </div>
+              </div>
+            ):(
+              <button onClick={()=>setConfReset(true)} style={{...S.btn("rgba(180,30,30,.3)","#ff9090"),border:"1px solid #c33",width:"100%",display:"block"}}>Spielstand zurücksetzen</button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [screen, setScreen] = useState("welcome");
+  const [si, setSi] = useState(0);
+  const [ans, setAns] = useState(Array(9).fill(null));
+  const [word, setWord] = useState(""); const [wordErr, setWordErr] = useState(false);
+  const [done, setDone] = useState([]);
+  const [showSet, setShowSet] = useState(false);
+  const [locs, setLocs] = useState({});
+  const [ddState, setDdState] = useState({task:0, placed:[{},{},{}], sel:null, ok:[false,false,false]});
+  const [ddWord, setDdWord] = useState(""); const [ddWordErr, setDdWordErr] = useState(false);
+
+  function startGame() { setScreen("station"); }
+  function selectAns(qi,opt) { setAns(a=>{const n=[...a];n[qi]=(n[qi]===opt?null:opt);return n;}); }
+  function checkWord() {
+    if(word.trim()===NEXT_WORDS[si]){setDone(d=>[...d,si]);setScreen(si>=5?"complete":"success");}
+    else{setWordErr(true);setTimeout(()=>setWordErr(false),3000);}
+  }
+  function goNext() { setSi(s=>s+1); setAns(Array(9).fill(null)); setWord(""); setScreen("station"); }
+  function checkDdWord() {
+    if(ddWord.trim()===NEXT_WORDS[1]){setDone(d=>[...d,1]);setScreen("success");}
+    else{setDdWordErr(true);setTimeout(()=>setDdWordErr(false),3000);}
+  }
+  function doReset() { setScreen("welcome");setSi(0);setAns(Array(9).fill(null));setWord("");setDone([]);setDdState({task:0,placed:[{},{},{}],sel:null,ok:[false,false,false]});setDdWord(""); }
+
+  const qs = DEFAULT_QS[si] || DEFAULT_QS[0];
+
+  return (
+    <div style={S.root}>
+      <button onClick={()=>setShowSet(true)} title="Lehrkraft-Einstellungen" style={{position:"fixed",top:14,right:14,background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.2)",borderRadius:"50%",width:44,height:44,fontSize:20,cursor:"pointer",color:"#ccc",zIndex:500,display:"flex",alignItems:"center",justifyContent:"center"}}>⚙</button>
+      {screen==="welcome"&&<Welcome done={done} onStart={startGame}/>}
+      {screen==="station"&&si===1&&<DragDrop done={done} ddState={ddState} setDdState={setDdState} onCheck={checkDdWord} ddWord={ddWord} setDdWord={setDdWord} ddWordErr={ddWordErr}/>}
+      {screen==="station"&&si!==1&&<Station si={si} qs={qs} ans={ans} done={done} onAns={selectAns} onCheck={checkWord} word={word} setWord={setWord} wordErr={wordErr}/>}
+      {screen==="success"&&<Success si={si} done={done} locs={locs} onNext={goNext}/>}
+      {screen==="complete"&&<Complete onReset={doReset}/>}
+      {showSet&&<Settings si={si} locs={locs} setLocs={setLocs} onClose={()=>setShowSet(false)} onReset={doReset}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
